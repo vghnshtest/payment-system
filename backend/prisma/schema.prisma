@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum TransactionEntryType {
+  DEBIT
+  CREDIT
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+}
+
+model Account {
+  id        String    @id @default(uuid())
+  name      String
+  type      AccountType
+  createdAt DateTime  @default(now())
+  entries   TransactionEntry[]
+
+  @@map("accounts")
+}
+
+model Transaction {
+  id          String             @id @default(uuid())
+  description String
+  invoiceId   String?
+  createdAt   DateTime           @default(now())
+  entries     TransactionEntry[]
+  payments    Payment[]
+  refunds     Refund[]
+
+  @@map("transactions")
+}
+
+model TransactionEntry {
+  id            String               @id @default(uuid())
+  transactionId String
+  accountId     String
+  amount        Int
+  type          TransactionEntryType
+  createdAt     DateTime             @default(now())
+  transaction   Transaction          @relation(fields: [transactionId], references: [id])
+  account       Account              @relation(fields: [accountId], references: [id])
+
+  @@map("transaction_entries")
+}
+
+model Invoice {
+  id          String       @id @default(uuid())
+  dueDate     DateTime
+  status      InvoiceStatus @default(DRAFT)
+  totalAmount Int
+  paidAt      DateTime?
+  createdAt   DateTime     @default(now())
+  lineItems   LineItem[]
+  payments    Payment[]
+  refunds     Refund[]
+
+  @@map("invoices")
+}
+
+model LineItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  description String
+  amount      Int
+  createdAt   DateTime @default(now())
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+
+  @@map("line_items")
+}
+
+model Payment {
+  id              String   @id @default(uuid())
+  invoiceId       String
+  amount          Int
+  idempotencyKey  String   @unique
+  transactionId   String   @unique
+  createdAt       DateTime @default(now())
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id])
+  transaction     Transaction @relation(fields: [transactionId], references: [id])
+
+  @@map("payments")
+}
+
+model Refund {
+  id              String   @id @default(uuid())
+  invoiceId       String
+  amount          Int
+  idempotencyKey  String   @unique
+  transactionId   String   @unique
+  createdAt       DateTime @default(now())
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id])
+  transaction     Transaction @relation(fields: [transactionId], references: [id])
+
+  @@map("refunds")
+}
